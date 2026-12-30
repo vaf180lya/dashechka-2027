@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#02050d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Наш 2026 — Новогодняя ночь</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --btn-c1: #15803d;
+      --btn-c2: #22c55e;
+      --btn-text: #ffffff;
+      --glow-a: #38bdf8;
+      --glow-b: #22c55e;
+      --text: #f6f9ff;
+      --muted: rgba(235, 245, 255, 0.82);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --island-top: 11px;
+      --island-h: 37px;
+      --island-w: 126px;
+      --font-display: "Fredoka", "Rubik", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+      --font-body: "Rubik", "Fredoka", "Arial Rounded MT Bold", sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: #030712; color: var(--text); font-family: var(--font-body);
+      touch-action: manipulation;
+    }
+
+    #bg-canvas { position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 0; pointer-events: none; }
+    canvas#fx-canvas { position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 2; pointer-events: none; }
+
+    .island-preview {
+      display: none; position: fixed; top: var(--island-top); left: 50%;
+      width: var(--island-w); height: var(--island-h); transform: translateX(-50%);
+      background: #000; border-radius: 999px; z-index: 99; pointer-events: none;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.16), 0 8px 24px rgba(0,0,0,0.85);
+    }
+    body.show-island .island-preview { display: block; }
+
+    .app {
+      position: relative; z-index: 3; width: 100%; height: 100dvh;
+      padding: calc(var(--safe-top) + 46px) 20px calc(var(--safe-bottom) + 22px);
+    }
+
+    .screen {
+      position: absolute; inset: calc(var(--safe-top) + 46px) 20px calc(var(--safe-bottom) + 22px);
+      display: flex; flex-direction: column; opacity: 0; transform: translate3d(0, 18px, 0);
+      pointer-events: none; transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto; scrollbar-width: none;
+    }
+    .screen::-webkit-scrollbar { display: none; }
+    .screen.active { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
+
+    .hero-screen { justify-content: space-between; align-items: center; text-align: center; }
+    .hero-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; position: relative; }
+
+    .eyebrow {
+      font-family: var(--font-display); font-size: 13px; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--glow-a); font-weight: 700; margin-bottom: 12px;
+      transition: color 0.7s ease;
+    }
+
+    .timer {
+      font-family: var(--font-display); font-size: clamp(58px, 18vw, 102px);
+      font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; color: #ffffff;
+      text-shadow: 0 0 32px rgba(125, 211, 252, 0.35), 0 0 64px rgba(37, 99, 235, 0.25);
+    }
+
+    #nyBurstBlock { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: space-between; padding-bottom: 12px; }
+    #nyBurstBlock.active-burst { display: flex; }
+    .year-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; }
+    .halo-ring {
+      position: absolute; width: 220px; height: 220px; border-radius: 50%;
+      border: 3px solid rgba(255, 120, 165, 0.55); opacity: 0; transform: scale(0.35); pointer-events: none;
+    }
+    .active-burst .halo-ring { animation: ringExpand 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes ringExpand { 0% { opacity: 0.95; transform: scale(0.35); } 100% { opacity: 0; transform: scale(2.15); } }
+
+    .year-burst {
+      font-family: var(--font-display); font-size: clamp(104px, 31vw, 184px);
+      font-weight: 700; line-height: 0.92; letter-spacing: 0.02em; color: #8f0823;
+      text-shadow: 0 0 12px rgba(255, 92, 142, 0.98), 0 0 36px rgba(255, 122, 168, 0.9), 0 0 84px rgba(251, 113, 133, 0.78);
+      opacity: 0; transform: scale(0.45) rotate(-5deg);
+    }
+    .active-burst .year-burst { animation: yearArrival 1.15s cubic-bezier(0.22, 1.35, 0.36, 1) forwards, yearGlow 2.4s ease-in-out 1.15s infinite alternate; }
+    @keyframes yearArrival {
+      0% { opacity: 0; transform: scale(0.45) rotate(-5deg); filter: blur(10px); }
+      65% { opacity: 1; transform: scale(1.07) rotate(1.5deg); filter: blur(0); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+    }
+    @keyframes yearGlow { 0% { transform: scale(1); } 100% { transform: scale(1.03); } }
+
+    .ny-footer { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .hero-bottom { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    .hero-caption { margin: 0; color: var(--muted); font-size: 15px; font-weight: 500; line-height: 1.5; }
+
+    .snowman-track-wrap { width: 100%; }
+    .snowman-labels { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 12px; }
+    .snowman-track { position: relative; height: 5px; border-radius: 999px; background: rgba(186, 230, 253, 0.18); }
+    .snowman-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #e0f2fe, #e11d48); transition: width 0.25s linear; }
+    .snowman-runner {
+      position: absolute; top: 50%; left: 0%; width: 36px; height: 40px;
+      transform: translate(-50%, -64%); cursor: pointer; transition: left 0.25s linear;
+      display: flex; align-items: center; justify-content: center; background: transparent; border: 0; padding: 0;
+    }
+    .snowman-runner svg { width: 36px; height: 40px; overflow: visible; }
+
+    .month-screen { justify-content: space-between; align-items: center; text-align: center; padding-top: 18px; padding-bottom: 44px; }
+    .month-title { margin: 0; font-family: var(--font-display); font-size: clamp(54px, 16vw, 88px); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 0.98; color: #ffffff; }
+    .month-bottom { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px; margin-bottom: 18px; }
+    .month-desc { margin: 0; font-size: clamp(19px, 5vw, 24px); font-weight: 600; line-height: 1.42; color: #ffffff; }
+    .month-actions { display: flex; gap: 14px; }
+
+    .day-screen { justify-content: space-between; align-items: center; text-align: center; padding-top: 12px; padding-bottom: 20px; gap: 14px; }
+    .day-header { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .day-month { font-family: var(--font-display); font-size: clamp(34px, 9.5vw, 48px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1; color: #ffffff; }
+    .day-date { font-family: var(--font-display); font-size: clamp(16px, 4.4vw, 20px); font-weight: 600; color: var(--glow-b); letter-spacing: 0.04em; transition: color 0.7s ease; }
+    .day-text { max-width: 460px; margin: 0; font-size: clamp(16px, 4.2vw, 19px); font-weight: 500; line-height: 1.48; color: #ffffff; }
+
+    .deck-wrap { position: relative; width: 100%; max-width: 390px; height: 225px; display: flex; align-items: center; justify-content: center; margin: 4px auto; }
+    .deck-card {
+      position: absolute; width: 146px; aspect-ratio: 3 / 4; border-radius: 22px; overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.52); cursor: pointer;
+      transition: transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1), z-index 0.1s;
+      display: flex; align-items: center; justify-content: center; padding: 8px;
+      font-size: 12px; font-weight: 600; color: var(--muted); text-align: center;
+    }
+    .deck-card img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 18px; }
+    .deck-card.pos-0 { transform: translate3d(-102px, 14px, 0) rotate(-13deg); z-index: 1; }
+    .deck-card.pos-1 { transform: translate3d(102px, 14px, 0) rotate(13deg); z-index: 1; }
+    .deck-card.pos-2 { transform: translate3d(0, -6px, 0) rotate(0deg) scale(1.06); z-index: 3; border-color: rgba(255,255,255,0.65); }
+    .deck-wrap.count-1 .deck-card.pos-2 { transform: translate3d(0, 0, 0) scale(1.08); }
+    .deck-wrap.count-2 .deck-card.pos-0 { transform: translate3d(-66px, 8px, 0) rotate(-8deg); z-index: 1; }
+    .deck-wrap.count-2 .deck-card.pos-2 { transform: translate3d(66px, -4px, 0) rotate(7deg); z-index: 2; }
+
+    .centered-screen { justify-content: space-between; align-items: center; text-align: center; gap: 14px; }
+    .thanks-card {
+      max-width: 460px; margin: auto; display: flex; flex-direction: column; gap: 16px;
+      padding: 26px 22px; border-radius: 28px;
+      background: rgba(24, 3, 10, 0.58); border: 1px solid rgba(255, 130, 165, 0.3);
+      backdrop-filter: blur(12px);
+    }
+    .thanks-title { font-family: var(--font-display); font-size: clamp(30px, 8vw, 42px); margin: 0; line-height: 1.05; }
+    .thanks-body { margin: 0; font-size: 17px; line-height: 1.55; color: #ffe4ec; }
+    .thanks-sign { font-family: var(--font-display); font-size: 18px; color: #fda4af; }
+    .thanks-quest-note { margin: 4px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 182, 200, 0.22); font-size: 15px; color: #fff1f2; line-height: 1.45; }
+
+    .gifts-head { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 6px; }
+    .gifts-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.14); padding: 11px 16px; border-radius: 18px; }
+    .gifts-title { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.04em; color: #fff; }
+    .gifts-progress { font-size: 13px; color: var(--muted); font-weight: 700; }
+
+    .gifts-grid { width: 100%; max-width: 520px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: auto 0; }
+    .gift-tile {
+      position: relative; border-radius: 22px; padding: 16px; text-align: left;
+      background: rgba(15, 23, 42, 0.78); border: 1.5px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer; transition: transform 0.2s ease, border-color 0.25s ease;
+      display: flex; flex-direction: column; gap: 10px; color: #fff;
+    }
+    .gift-tile:active { transform: scale(0.96); }
+    .gift-tile.found { border-color: #4ade80; background: rgba(20, 83, 45, 0.35); }
+    .gift-mark {
+      height: 88px; border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-display); font-size: 34px; color: #ffffff;
+    }
+    .gift-status { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: #fda4af; }
+    .gift-tile.found .gift-status { color: #86efac; }
+    .gift-color-line { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+
+    .gift-sheet {
+      width: 100%; max-width: 480px; margin: auto; border-radius: 26px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.16);
+      padding: 22px 20px; text-align: left; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .gift-color-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+      font-size: 13px; font-weight: 700; color: #fff; width: fit-content;
+    }
+    .color-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.45); }
+    .riddle-box {
+      padding: 16px; border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 17px; line-height: 1.5; color: #ffffff;
+    }
+    .hint-box {
+      padding: 14px 16px; border-radius: 16px;
+      background: rgba(251, 113, 133, 0.14); border: 1px dashed rgba(251, 113, 133, 0.6);
+      color: #ffe4e6; font-size: 15px; font-weight: 600; display: none;
+    }
+    .hint-box.open { display: block; }
+
+    .found-card {
+      max-width: 440px; margin: auto; padding: 28px 22px; border-radius: 26px;
+      background: rgba(15, 23, 42, 0.92); border: 1.5px solid rgba(74, 222, 128, 0.45);
+      display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+    }
+    .found-img { width: 112px; height: 132px; border-radius: 18px; object-fit: cover; border: 1px solid rgba(255,255,255,0.18); }
+    .found-perk { font-size: 18px; line-height: 1.5; color: #dcfce7; margin: 0; }
+
+    .btn { flex: 1; border: 0; border-radius: 20px; padding: 15px 18px; font-family: var(--font-display); font-size: 16px; font-weight: 700; cursor: pointer; transition: transform 0.18s ease, background 0.7s ease; }
+    .btn:active { transform: scale(0.96); }
+    .btn-row { display: flex; gap: 10px; width: 100%; max-width: 520px; }
+    .btn-month { background: linear-gradient(135deg, var(--btn-c1), var(--btn-c2)); color: var(--btn-text); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42); }
+    .btn-crimson { background: linear-gradient(135deg, #9f1239, #e11d48); color: #fff; }
+    .btn-ghost { background: rgba(255, 255, 255, 0.11); color: #ffffff; border: 1.5px solid rgba(255, 255, 255, 0.24); }
+    .btn-success { background: linear-gradient(135deg, #15803d, #22c55e); color: #fff; }
+
+    .lightbox {
+      position: fixed; inset: 0; z-index: 200;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: calc(var(--safe-top) + 18px) 18px calc(var(--safe-bottom) + 22px);
+      background: rgba(2, 5, 13, 0.92); backdrop-filter: blur(14px);
+      opacity: 0; pointer-events: none; transition: opacity 0.24s ease;
+    }
+    .lightbox.open { opacity: 1; pointer-events: auto; }
+    .lightbox-img {
+      max-width: 100%; max-height: 78dvh; width: auto; height: auto;
+      border-radius: 20px; object-fit: contain;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .lightbox-bar {
+      width: 100%; max-width: 520px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      color: var(--text); font-family: var(--font-display); font-size: 15px;
+    }
+    .lightbox-close {
+      border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.12);
+      color: #fff; border-radius: 999px; width: 40px; height: 40px;
+      font-size: 20px; line-height: 1; cursor: pointer;
+    }
+
+    .test-bar { position: fixed; right: 12px; bottom: calc(var(--safe-bottom) + 12px); z-index: 100; display: none; gap: 6px; background: rgba(4, 10, 22, 0.9); border: 1px solid rgba(186, 230, 253, 0.25); padding: 6px; border-radius: 14px; }
+    body.test-mode .test-bar { display: flex; }
+    .test-bar button { background: rgba(255,255,255,0.12); color: #fff; border: 0; border-radius: 9px; padding: 6px 9px; font-family: var(--font-body); font-size: 11px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+  <div class="island-preview" aria-hidden="true"></div>
+
+  <main class="app">
+    <section class="screen active hero-screen" id="screen-countdown">
+      <div class="hero-center">
+        <div id="countdownBlock" style="display:flex; flex-direction:column; align-items:center;">
+          <div class="eyebrow" id="countdownEyebrow">До нашего первого Нового года</div>
+          <div class="timer" id="timerText">59:59</div>
+        </div>
+
+        <div id="nyBurstBlock">
+          <div class="year-stage">
+            <div class="halo-ring" id="haloRing"></div>
+            <div class="year-burst" id="yearBurst">2027</div>
+          </div>
+          <div class="ny-footer">
+            <p class="hero-caption">С нашим первым Новым годом, Даша. Дальше — только лучше.</p>
+            <button class="btn btn-crimson" style="width:100%; max-width:340px; flex:none;" onclick="startYearReview()">Вспомнить этот год</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-bottom" id="countdownBottom">
+        <p class="hero-caption" id="countdownSub">Считаем последние секунды 2026-го</p>
+        <div class="snowman-track-wrap" id="snowmanWrap">
+          <div class="snowman-labels"><span>23:00</span><span>00:00 · 2027</span></div>
+          <div class="snowman-track">
+            <div class="snowman-fill" id="snowmanFill"></div>
+            <button class="snowman-runner" id="snowmanRunner" onclick="handleSnowmanTap()" aria-label="Снеговик">
+              <svg viewBox="0 0 48 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="39" r="14" fill="#f1f5f9"/>
+                <circle cx="24" cy="20" r="10.5" fill="#f8fafc"/>
+                <circle cx="20.5" cy="18.5" r="1.6" fill="#0f172a"/>
+                <circle cx="27.5" cy="18.5" r="1.6" fill="#0f172a"/>
+                <path d="M24 21L33 23L24 25Z" fill="#f97316"/>
+                <rect x="14" y="28.5" width="20" height="4.5" rx="2.2" fill="#e11d48"/>
+                <circle cx="24" cy="35.5" r="1.4" fill="#334155"/>
+                <circle cx="24" cy="41" r="1.4" fill="#334155"/>
+                <circle cx="24" cy="46.5" r="1.4" fill="#334155"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-dynamic"></section>
+  </main>
+
+  <div class="lightbox" id="photoLightbox" onclick="closeLightbox(event)">
+    <div class="lightbox-bar">
+      <span id="lightboxCaption"></span>
+      <button class="lightbox-close" type="button" onclick="closeLightbox()" aria-label="Закрыть">×</button>
+    </div>
+    <img class="lightbox-img" id="lightboxImg" src="" alt="" />
+  </div>
+
+  <div class="test-bar">
+    <button onclick="forceCountdown()">23:45</button>
+    <button onclick="forceTenSeconds()">23:59:50</button>
+    <button onclick="triggerMidnight()">00:00</button>
+    <button onclick="toggleIsland()">14 Pro</button>
+    <button onclick="renderThanksScreen()">Подарки</button>
+  </div>
+
+  <script>
+    const CONTENT = {
+      months: [
+        {
+          month: "Май", motif: "lilac", title: "Наш первый месяц", question: "Хочешь вспомнить, что было тогда?",
+          base: [5, 24, 18], spot1: [34, 197, 94], spot2: [167, 139, 250],
+          glowA: "#4ade80", glowB: "#c4b5fd", btnC1: "#15803d", btnC2: "#22c55e",
+          dates: [
+            { date: "2 мая", text: "День, когда наша жизнь разделилась на до и после: спасибо 23-му троллейбусу, с которого всё началось.", photos: ["photos/may-02-1.jpg", "photos/may-02-2.jpg"] },
+            { date: "8 мая", text: "Первая прогулка: долгие разговоры, когда время ушло в никуда и стало понятно, что рядом с тобой легко.", photos: [] },
+            { date: "9 мая", text: "Вторая прогулка и первый концерт — шум, огни и ощущение, что мы уже давно знаем друг друга.", photos: ["photos/may-09-1.jpg", "photos/may-09-2.jpg"] },
+            { date: "10 мая", text: "Третья прогулка и первые мысли о начале отношений, когда внутри уже всё решилось.", photos: ["photos/may-10-1.jpg"] },
+            { date: "13 мая", text: "Я очень глупо предложил встречаться, но было смешно.", photos: [] },
+            { date: "16 мая", text: "Наша первая пьяночка — немного лишнего градуса, много смеха и полное доверие.", photos: ["photos/may-16-1.jpg", "photos/may-16-2.jpg"] },
+            { date: "23 мая", text: "Первая поездка на Юбилейку — новый маршрут, свежий воздух и ещё одна глава.", photos: ["photos/may-23-1.jpg", "photos/may-23-2.jpg"] },
+            { date: "30 мая", text: "Первая поездка за город — вырвались из привычного ритма.", photos: ["photos/may-30-1.jpg", "photos/may-30-2.jpg"] }
+          ]
+        },
+        {
+          month: "Июнь", motif: "flowers", title: "Проверка на прочность", question: "Заглянем в июнь?",
+          base: [8, 36, 16], spot1: [74, 222, 128], spot2: [134, 239, 172],
+          glowA: "#86efac", glowB: "#4ade80", btnC1: "#16a34a", btnC2: "#4ade80",
+          dates: [
+            {
+              date: "8 июня",
+              text: "Наше первое — и последнее — расставание, после которого стало ясно, насколько мы дороги друг другу.",
+              photos: [],
+              theme: { base: [28, 5, 10], spot1: [225, 29, 72], spot2: [159, 18, 57], glowA: "#fda4af", glowB: "#fb7185", btnC1: "#9f1239", btnC2: "#e11d48" }
+            },
+            {
+              date: "14 июня",
+              text: "Примирение и сборка с нуля — начали выстраивать всё заново осознаннее.",
+              photos: [],
+              theme: { base: [4, 24, 42], spot1: [56, 189, 248], spot2: [14, 165, 233], glowA: "#7dd3fc", glowB: "#38bdf8", btnC1: "#0284c7", btnC2: "#38bdf8" }
+            },
+            {
+              date: "20 июня",
+              text: "Первая ночёвка наедине — тишина ночи, тёплый плед и чувство дома.",
+              photos: ["photos/jun-20-1.jpg", "photos/jun-20-2.jpg"]
+            }
+          ]
+        },
+        {
+          month: "Июль", motif: "fireflies", title: "Лето на максималках", question: "Вспомним июль?",
+          base: [5, 28, 38], spot1: [34, 211, 238], spot2: [56, 189, 248],
+          glowA: "#67e8f9", glowB: "#22d3ee", btnC1: "#0e7490", btnC2: "#22d3ee",
+          dates: [
+            { date: "12 июля", text: "Снова сошлись — без лишних сомнений, с тем самым притяжением.", photos: ["photos/jul-12-1.jpg", "photos/jul-12-2.jpg"] },
+            { date: "29 июля", text: "Спонтанная крутая гулянка, которую не планировали, но запомнили надолго.", photos: ["photos/jul-29-1.jpg", "photos/jul-29-2.jpg", "photos/jul-29-3.jpg"] }
+          ]
+        },
+        {
+          month: "Август", motif: "stars", title: "Небо и семья", question: "Открываем август?",
+          base: [6, 18, 44], spot1: [59, 130, 246], spot2: [147, 197, 253],
+          glowA: "#93c5fd", glowB: "#3b82f6", btnC1: "#1d4ed8", btnC2: "#3b82f6",
+          dates: [
+            { date: "1 августа", text: "Первая ночёвка вместе с моей мамой — было весело, тогда ещё и весь Гродно залило дождём.", photos: ["photos/aug-01-1.jpg", "photos/aug-01-2.jpg"] },
+            { date: "12 августа", text: "Наше сильное солнечное затмение — редкий кадр в небе и ещё один общий вечер.", photos: ["photos/aug-12-1.jpg", "photos/aug-12-2.jpg"] },
+            { date: "28 августа", text: "Знакомство с двумя девочками — неожиданный сюжет под конец лета.", photos: ["photos/aug-28-1.jpg"] }
+          ]
+        },
+        {
+          month: "Сентябрь", motif: "leaves-gold", title: "Город и басы", question: "Посмотрим сентябрь?",
+          base: [32, 20, 6], spot1: [234, 179, 8], spot2: [251, 191, 36],
+          glowA: "#fde047", glowB: "#eab308", btnC1: "#b45309", btnC2: "#eab308",
+          dates: [
+            { date: "5 сентября", text: "Наш первый День города — огни, долгие круги по центру, и мне не продали пиво.", photos: ["photos/sep-05-1.jpg", "photos/sep-05-2.jpg"] },
+            { date: "27 сентября", text: "Концерт «Фактор 2» — просто было весело.", photos: ["photos/sep-27-1.jpg", "photos/sep-27-2.jpg"] }
+          ]
+        },
+        {
+          month: "Октябрь", motif: "leaves-orange", title: "Осень и кино", question: "Готова к октябрю?",
+          base: [36, 14, 5], spot1: [249, 115, 22], spot2: [251, 146, 60],
+          glowA: "#fdba74", glowB: "#f97316", btnC1: "#c2410c", btnC2: "#f97316",
+          dates: [
+            { date: "1 октября", text: "Первая ночёвка в учебное время — проснуться вместе и поехать на пары.", photos: ["photos/oct-01-1.jpg"] },
+            { date: "10 октября", text: "Первая бухаловка с Даником и Пашей — шумно и по-своему.", photos: ["photos/oct-10-1.jpg", "photos/oct-10-2.jpg"] },
+            { date: "17 октября", text: "Особенный вечер, когда мы стали ещё ближе друг к другу.", photos: ["photos/oct-17-1.jpg"] },
+            { date: "24 октября", text: "Первый поход в кино — темнота зала и плечо рядом.", photos: ["photos/oct-24-1.jpg", "photos/oct-24-2.jpg"] }
+          ]
+        },
+        {
+          month: "Ноябрь", motif: "frost", title: "Отпечатки и бульдак", question: "Вспомним ноябрь?",
+          base: [20, 11, 40], spot1: [168, 85, 247], spot2: [192, 132, 252],
+          glowA: "#d8b4fe", glowB: "#a855f7", btnC1: "#6b21a8", btnC2: "#a855f7",
+          dates: [
+            { date: "7 ноября", text: "Гулянка с Даником и Катей — тёплый вечер в своей компании.", photos: ["photos/nov-07-1.jpg", "photos/nov-07-2.jpg"] },
+            { date: "13 ноября", text: "Наша полугодовщина — полгода вместе.", photos: ["photos/nov-13-1.jpg"] },
+            { date: "14 ноября", text: "Следы рук на холсте — память, которая останется надолго.", photos: ["photos/nov-14-1.jpg", "photos/nov-14-2.jpg"] },
+            { date: "30 ноября", text: "Я съел бульдак и обосрался — прости за этот сюжет.", photos: ["photos/nov-30-1.jpg"] }
+          ]
+        },
+        {
+          month: "Декабрь", motif: "snow", title: "Выдох и предвкушение", question: "Завершаем год декабрём?",
+          base: [4, 14, 34], spot1: [56, 189, 248], spot2: [37, 99, 235],
+          glowA: "#7dd3fc", glowB: "#38bdf8", btnC1: "#1d4ed8", btnC2: "#38bdf8",
+          dates: [
+            { date: "10 декабря", text: "Сначала бракованный тест и нервы, а к вечеру — долгожданный выдох.", photos: ["photos/dec-10-1.jpg"] },
+            { date: "24 декабря", text: "Приболевшей Даше — порция заботы, чтобы вернуть новогоднее настроение.", photos: ["photos/dec-24-1.jpg"] },
+            { date: "25 декабря", text: "Рождество — сходили в центр на ёлку и поймали зимний вайб.", photos: ["photos/dec-25-1.jpg"] },
+            { date: "26 декабря", text: "Сделали вместе пиццу — домашний вечер без спешки.", photos: ["photos/dec-26-1.jpg"] },
+            { date: "28 декабря", text: "Скучная пьяночка с Даником, Ксюшей и Пашей.", photos: ["photos/dec-28-1.jpg"] },
+            { date: "30 декабря", text: "Сдали экзамены — впереди выдох и прогулка.", photos: ["photos/dec-30-1.jpg"] }
+          ]
+        }
+      ],
+      gifts: [
+        {
+          id: "case",
+          name: "Силиконовый чехол на iPhone 14 Pro",
+          colorLabel: "Фиолетовый светлый",
+          colorHex: "#c4b5fd",
+          image: "photos/gift-case.jpg",
+          fallbackEmoji: "💜",
+          riddle: "Крутится, тихо гудит и греет ужин — загляни внутрь, пока он не остыл.",
+          hint: "Где разогревают еду?",
+          perk: "Этот подарок теперь твой! Он тебе поможет беречь телефон и менять образ под настроение."
+        },
+        {
+          id: "bunny",
+          name: "Мягкая игрушка Зайка (40 см)",
+          colorLabel: "Серый",
+          colorHex: "#cbd5e1",
+          image: "photos/gift-bunny.jpg",
+          fallbackEmoji: "🤍",
+          riddle: "Спрятался там, где вещи крутятся в пене и воде — ищи ушастого внутри.",
+          hint: "Где стирают одежду?",
+          perk: "Этот подарок теперь твой! Он тебе поможет засыпать, когда меня нет рядом, и снимать лишний стресс."
+        },
+        {
+          id: "wallet",
+          name: "Кошелёк Y2K",
+          colorLabel: "Светлый",
+          colorHex: "#f1f5f9",
+          image: "photos/gift-wallet.jpg",
+          fallbackEmoji: "🤍",
+          riddle: "Притаился в тайнике прямо за тем стеклом, в которое ты смотришься на стене.",
+          hint: "Где висит зеркало на стене?",
+          perk: "Этот подарок теперь твой! Он тебе поможет держать карты, мелочь и настроение Y2K под рукой."
+        },
+        {
+          id: "powerbank",
+          name: "Повербанк MagSafe 5000 mAh",
+          colorLabel: "Серый металлик",
+          colorHex: "#94a3b8",
+          image: "photos/gift-powerbank.jpg",
+          fallbackEmoji: "🩶",
+          riddle: "Затерялся в самом тёплом и личном ящике — среди твоих трусиков.",
+          hint: "Где лежат твои трусики?",
+          perk: "Этот подарок теперь твой! Он тебе поможет оставаться на связи до глубокой ночи."
+        }
+      ],
+      finale: {
+        title: "С 2027-м, Даша",
+        text: "Все 4 подарка найдены. Спасибо за этот сумасшедший, честный и самый живой год.",
+        sign: "от Никитки ❤️"
+      }
+    };
+
+    const DEFAULT_THEME = { base: [3, 12, 28], spot1: [56, 189, 248], spot2: [29, 78, 216], glowA: "#7dd3fc", glowB: "#38bdf8", btnC1: "#1d4ed8", btnC2: "#38bdf8" };
+    const CRIMSON_THEME = { base: [24, 4, 10], spot1: [190, 24, 93], spot2: [127, 13, 38], glowA: "#fda4af", glowB: "#fb7185", btnC1: "#9f1239", btnC2: "#e11d48" };
+    const GIFTS_THEME = { base: [16, 6, 14], spot1: [139, 92, 246], spot2: [225, 29, 72], glowA: "#e9d5ff", glowB: "#fda4af", btnC1: "#9f1239", btnC2: "#e11d48" };
+
+    const bgCanvas = document.getElementById("bg-canvas"), bgCtx = bgCanvas.getContext("2d");
+    let bgState = { base: [...DEFAULT_THEME.base], spot1: [...DEFAULT_THEME.spot1], spot2: [...DEFAULT_THEME.spot2], x1: 0.5, y1: 0.14, x2: 0.78, y2: 0.86 };
+    let bgTarget = { ...bgState, base: [...bgState.base], spot1: [...bgState.spot1], spot2: [...bgState.spot2] };
+
+    function applyTheme(t, dayOffset = 0) {
+      const cfg = t || DEFAULT_THEME;
+      bgTarget.base = [...cfg.base]; bgTarget.spot1 = [...cfg.spot1]; bgTarget.spot2 = [...cfg.spot2];
+      bgTarget.x1 = 0.42 + ((dayOffset * 0.11) % 0.28); bgTarget.y1 = 0.10 + ((dayOffset * 0.04) % 0.14);
+      bgTarget.x2 = 0.78 - ((dayOffset * 0.14) % 0.42); bgTarget.y2 = 0.88 - ((dayOffset * 0.05) % 0.18);
+      document.documentElement.style.setProperty("--glow-a", cfg.glowA);
+      document.documentElement.style.setProperty("--glow-b", cfg.glowB);
+      document.documentElement.style.setProperty("--btn-c1", cfg.btnC1);
+      document.documentElement.style.setProperty("--btn-c2", cfg.btnC2);
+    }
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("test") === "1") document.body.classList.add("test-mode");
+    if (params.get("island") === "1") document.body.classList.add("show-island");
+
+    let snowmanTaps = 0;
+    function handleSnowmanTap() { snowmanTaps++; if (snowmanTaps >= 5) document.body.classList.toggle("test-mode"); }
+    function toggleIsland() { document.body.classList.toggle("show-island"); }
+
+    const targetDate = new Date("2027-01-01T00:00:00").getTime();
+    let forcedMidnight = false, fireworksEnabled = false, forcedOffsetMs = 0, activeMotif = "snow";
+
+    function resetToCountdown() {
+      forcedMidnight = false; fireworksEnabled = false; activeMotif = "snow";
+      applyTheme(DEFAULT_THEME, 0);
+      const burst = document.getElementById("nyBurstBlock");
+      burst.classList.remove("active-burst"); burst.style.display = "none";
+      document.getElementById("countdownBlock").style.display = "flex";
+      document.getElementById("countdownBottom").style.display = "flex";
+      document.getElementById("screen-dynamic").classList.remove("active");
+      document.getElementById("screen-countdown").classList.add("active");
+    }
+    function forceCountdown() { resetToCountdown(); forcedOffsetMs = targetDate - (Date.now() + 15 * 60 * 1000); updateTimer(); }
+    function forceTenSeconds() { resetToCountdown(); forcedOffsetMs = targetDate - (Date.now() + 10 * 1000); updateTimer(); }
+
+    function triggerMidnight() {
+      if (forcedMidnight) return;
+      forcedMidnight = true; fireworksEnabled = true;
+      applyTheme(CRIMSON_THEME, 0);
+      document.getElementById("countdownBlock").style.display = "none";
+      document.getElementById("countdownBottom").style.display = "none";
+      const burst = document.getElementById("nyBurstBlock");
+      burst.style.display = "flex";
+      requestAnimationFrame(() => burst.classList.add("active-burst"));
+      setTimeout(() => launchSalvo(2), 550);
+    }
+
+    function updateTimer() {
+      if (forcedMidnight) return;
+      const diff = targetDate - (Date.now() + forcedOffsetMs);
+      if (diff <= 0) { triggerMidnight(); return; }
+      const hourMs = 3600 * 1000;
+      const p = Math.max(0, Math.min(1, 1 - diff / hourMs));
+      document.getElementById("snowmanFill").style.width = (p * 100).toFixed(1) + "%";
+      document.getElementById("snowmanRunner").style.left = (p * 100).toFixed(1) + "%";
+      const sec = Math.floor(diff / 1000), mins = Math.floor(sec / 60);
+      document.getElementById("timerText").textContent = diff < hourMs
+        ? `${String(mins).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`
+        : `${String(Math.floor(sec / 3600)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }
+    setInterval(updateTimer, 200); updateTimer();
+
+    let monthIdx = 0, dateIdx = 0, shuffledGifts = [], currentGift = null;
+    const foundIds = new Set();
+
+    let lightboxPhotos = [];
+    function openLightbox(src, caption) {
+      if (!src) return;
+      const lb = document.getElementById("photoLightbox");
+      const img = document.getElementById("lightboxImg");
+      const cap = document.getElementById("lightboxCaption");
+      img.src = src;
+      cap.textContent = caption || "";
+      lb.classList.add("open");
+    }
+    function closeLightbox(e) {
+      if (e && e.target && e.target.id !== "photoLightbox" && !e.target.classList.contains("lightbox-close")) return;
+      document.getElementById("photoLightbox").classList.remove("open");
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLightbox();
+    });
+
+    function showDynamic(html, extraClass = "") {
+      const cd = document.getElementById("screen-countdown");
+      const dyn = document.getElementById("screen-dynamic");
+      cd.classList.remove("active"); dyn.classList.remove("active");
+      setTimeout(() => { dyn.className = `screen ${extraClass}`.trim(); dyn.innerHTML = html; dyn.classList.add("active"); }, 200);
+    }
+
+    function startYearReview() {
+      forcedMidnight = false; fireworksEnabled = false; rockets.length = 0; sparks.length = 0;
+      monthIdx = 0; renderMonthIntro();
+    }
+
+    function renderMonthIntro() {
+      const m = CONTENT.months[monthIdx];
+      activeMotif = m.motif || "snow"; applyTheme(m, 0);
+      showDynamic(`
+        <div class="month-title">${m.month.toUpperCase()}</div>
+        <div class="month-bottom">
+          <p class="month-desc">${m.title}. ${m.question}</p>
+          <div class="month-actions">
+            <button class="btn btn-month" onclick="openMonthDates()">Да</button>
+            <button class="btn btn-ghost" onclick="skipMonth()">Пропустить</button>
+          </div>
+        </div>
+      `, "month-screen");
+    }
+
+    function skipMonth() { monthIdx++; if (monthIdx < CONTENT.months.length) renderMonthIntro(); else renderThanksScreen(); }
+    function openMonthDates() { dateIdx = 0; renderDateScreen(); }
+
+    function bindDeckClicks(dateLabel) {
+      const deck = document.getElementById("photoDeck");
+      if (!deck) return;
+      const cards = [...deck.querySelectorAll(".deck-card")];
+      cards.forEach((card, i) => {
+        card.onclick = (ev) => {
+          ev.stopPropagation();
+          if (card.classList.contains("pos-2")) {
+            const src = lightboxPhotos[i];
+            openLightbox(src, `${dateLabel} · ${i + 1} / ${lightboxPhotos.length}`);
+          } else {
+            cycleDeck(dateLabel);
+          }
+        };
+      });
+    }
+
+    function renderDateScreen() {
+      const m = CONTENT.months[monthIdx], d = m.dates[dateIdx];
+      activeMotif = m.motif || "snow";
+      applyTheme(d.theme || m, dateIdx + 1);
+      const isLast = dateIdx === m.dates.length - 1, photos = (d.photos || []).slice(0, 3);
+      lightboxPhotos = photos;
+      const dateLabel = `${d.date} · ${m.month}`;
+      const deckHtml = photos.length ? `
+        <div class="deck-wrap count-${photos.length}" id="photoDeck" onclick="cycleDeck('${dateLabel}')">
+          ${photos.map((src, i) => `<div class="deck-card ${photos.length === 1 || i === photos.length - 1 ? "pos-2" : `pos-${i}`}"><img src="${src}" alt="${d.date}" onerror="this.parentNode.textContent='Фото ${i + 1}'" /></div>`).join("")}
+        </div>
+      ` : "";
+      showDynamic(`
+        <div class="day-header"><div class="day-month">${m.month.toUpperCase()}</div><div class="day-date">${d.date}</div></div>
+        <p class="day-text">${d.text}</p>
+        ${deckHtml}
+        <button class="btn btn-month" style="width:100%; max-width:420px; flex:none;" onclick="nextDate()">${isLast ? "К следующему месяцу" : "Следующая дата"}</button>
+      `, "day-screen");
+      setTimeout(() => bindDeckClicks(dateLabel), 220);
+    }
+
+    function cycleDeck(dateLabel = "") {
+      const deck = document.getElementById("photoDeck"); if (!deck) return;
+      const cards = [...deck.querySelectorAll(".deck-card")]; if (cards.length < 2) return;
+      const classes = cards.map(c => [...c.classList].find(cl => cl.startsWith("pos-")));
+      classes.unshift(classes.pop());
+      cards.forEach((c, i) => { c.classList.remove("pos-0", "pos-1", "pos-2"); c.classList.add(classes[i]); });
+      bindDeckClicks(dateLabel);
+    }
+
+    function nextDate() {
+      const m = CONTENT.months[monthIdx]; dateIdx++;
+      if (dateIdx < m.dates.length) renderDateScreen();
+      else { monthIdx++; if (monthIdx < CONTENT.months.length) renderMonthIntro(); else renderThanksScreen(); }
+    }
+
+    function renderThanksScreen() {
+      forcedMidnight = false; fireworksEnabled = false; activeMotif = "snow";
+      applyTheme(CRIMSON_THEME, 0);
+      showDynamic(`
+        <div class="thanks-card">
+          <div style="font-size:12px; letter-spacing:0.14em; text-transform:uppercase; color:#fda4af; font-weight:800;">Итоги нашего 2026-го</div>
+          <h1 class="thanks-title">Спасибо за всё-всё-всё</h1>
+          <p class="thanks-body">За каждый троллейбус, долгие прогулки, ночёвки, смех, примирения и моменты, когда рядом с тобой просто спокойно. Этот год стал самым живым.</p>
+          <div class="thanks-sign">от Никитки ❤️</div>
+          <p class="thanks-quest-note">А сейчас можно приступить к подарочкам, которые нужно сначала найти...</p>
+          <button class="btn btn-crimson" onclick="openGiftsCatalog()">Приступить к подаркам</button>
+        </div>
+      `, "centered-screen");
+    }
+
+    function openGiftsCatalog() {
+      if (!shuffledGifts.length) shuffledGifts = [...CONTENT.gifts].sort(() => Math.random() - 0.5);
+      applyTheme(GIFTS_THEME, 1);
+      showDynamic(`
+        <div class="gifts-head">
+          <div class="gifts-bar">
+            <span class="gifts-title">Подарки</span>
+            <span class="gifts-progress">Найдено: ${foundIds.size} / ${CONTENT.gifts.length}</span>
+          </div>
+          <div style="font-size:13px; color:var(--muted);">Подарки перепутаны — выбери карточку, чтобы прочитать загадку.</div>
+        </div>
+        <div class="gifts-grid">
+          ${shuffledGifts.map((gift, idx) => {
+            const isFound = foundIds.has(gift.id);
+            return `
+              <button class="gift-tile ${isFound ? "found" : ""}" onclick="openGift(${idx})">
+                <div class="gift-mark">${isFound ? "✓" : "?"}</div>
+                <div class="gift-status">${isFound ? "Найден" : "Не найден"}</div>
+                <div class="gift-color-line">Цвет: ${gift.colorLabel}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick="renderThanksScreen()">Назад</button>
+          ${foundIds.size === CONTENT.gifts.length ? `<button class="btn btn-crimson" onclick="renderFinale()">К финалу 2027</button>` : ""}
+        </div>
+      `, "centered-screen");
+    }
+
+    function openGift(idx) {
+      currentGift = shuffledGifts[idx];
+      const isFound = foundIds.has(currentGift.id);
+      showDynamic(`
+        <div class="gift-sheet">
+          <div class="gift-color-pill">
+            <span class="color-dot" style="background:${currentGift.colorHex};"></span>
+            Цвет: ${currentGift.colorLabel}
+          </div>
+          <h2 style="margin:0; font-family:var(--font-display); font-size:26px;">
+            ${isFound ? currentGift.name : "Подарок #" + (idx + 1)}
+          </h2>
+          <div class="riddle-box">${currentGift.riddle}</div>
+          <div class="hint-box" id="giftHintBox">${currentGift.hint}</div>
+          <div class="btn-row" style="max-width:none;">
+            <button class="btn btn-ghost" onclick="document.getElementById('giftHintBox').classList.toggle('open')">Подсказка</button>
+            <button class="btn btn-success" onclick="markGiftFound()">Нашла</button>
+          </div>
+          <button class="btn btn-ghost" onclick="openGiftsCatalog()">К подаркам</button>
+        </div>
+      `, "centered-screen");
+    }
+
+    function markGiftFound() {
+      if (!currentGift) return;
+      foundIds.add(currentGift.id);
+      showDynamic(`
+        <div class="found-card">
+          <img class="found-img" src="${currentGift.image}" alt="${currentGift.name}" onerror="this.outerHTML='<div style=font-size:48px>${currentGift.fallbackEmoji}</div>'" />
+          <div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#86efac; font-weight:800;">Найден</div>
+          <h2 style="margin:0; font-family:var(--font-display); font-size:26px;">${currentGift.name}</h2>
+          <p class="found-perk">${currentGift.perk}</p>
+          <button class="btn btn-success" style="width:100%; flex:none;" onclick="openGiftsCatalog()">Вернуться к подаркам</button>
+        </div>
+      `, "centered-screen");
+    }
+
+    function renderFinale() {
+      fireworksEnabled = true; applyTheme(CRIMSON_THEME, 2);
+      showDynamic(`
+        <div class="thanks-card">
+          <div style="font-size:12px; letter-spacing:0.14em; text-transform:uppercase; color:#fda4af; font-weight:800;">2027</div>
+          <h2 class="thanks-title">${CONTENT.finale.title}</h2>
+          <p class="thanks-body">${CONTENT.finale.text}</p>
+          <div class="thanks-sign">${CONTENT.finale.sign}</div>
+          <button class="btn btn-ghost" onclick="openGiftsCatalog()">Ещё раз глянуть подарки</button>
+        </div>
+      `, "centered-screen");
+    }
+
+    const canvas = document.getElementById("fx-canvas"), ctx = canvas.getContext("2d");
+    let w = 0, h = 0, dpr = 1;
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2); w = window.innerWidth; h = window.innerHeight;
+      bgCanvas.width = Math.floor(w * 0.5); bgCanvas.height = Math.floor(h * 0.5);
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas); resizeCanvas();
+
+    function drawBackground() {
+      const k = 0.045;
+      for (let i = 0; i < 3; i++) {
+        bgState.base[i] = lerp(bgState.base[i], bgTarget.base[i], k);
+        bgState.spot1[i] = lerp(bgState.spot1[i], bgTarget.spot1[i], k);
+        bgState.spot2[i] = lerp(bgState.spot2[i], bgTarget.spot2[i], k);
+      }
+      bgState.x1 = lerp(bgState.x1, bgTarget.x1, k); bgState.y1 = lerp(bgState.y1, bgTarget.y1, k);
+      bgState.x2 = lerp(bgState.x2, bgTarget.x2, k); bgState.y2 = lerp(bgState.y2, bgTarget.y2, k);
+      const bw = bgCanvas.width, bh = bgCanvas.height;
+      const [r0, g0, b0] = bgState.base.map(Math.round);
+      const baseGrad = bgCtx.createLinearGradient(0, 0, 0, bh);
+      baseGrad.addColorStop(0, `rgb(${Math.max(0, r0 - 4)}, ${Math.max(0, g0 - 4)}, ${Math.max(0, b0 - 4)})`);
+      baseGrad.addColorStop(1, `rgb(${r0}, ${g0}, ${b0})`);
+      bgCtx.fillStyle = baseGrad; bgCtx.fillRect(0, 0, bw, bh);
+      const [r1, g1, b1] = bgState.spot1.map(Math.round);
+      const g1Grad = bgCtx.createRadialGradient(bw * bgState.x1, bh * bgState.y1, 10, bw * bgState.x1, bh * bgState.y1, Math.max(bw, bh) * 0.72);
+      g1Grad.addColorStop(0, `rgba(${r1}, ${g1}, ${b1}, 0.42)`); g1Grad.addColorStop(1, `rgba(${r1}, ${g1}, ${b1}, 0)`);
+      bgCtx.fillStyle = g1Grad; bgCtx.fillRect(0, 0, bw, bh);
+      const [r2, g2, b2] = bgState.spot2.map(Math.round);
+      const g2Grad = bgCtx.createRadialGradient(bw * bgState.x2, bh * bgState.y2, 10, bw * bgState.x2, bh * bgState.y2, Math.max(bw, bh) * 0.65);
+      g2Grad.addColorStop(0, `rgba(${r2}, ${g2}, ${b2}, 0.28)`); g2Grad.addColorStop(1, `rgba(${r2}, ${g2}, ${b2}, 0)`);
+      bgCtx.fillStyle = g2Grad; bgCtx.fillRect(0, 0, bw, bh);
+    }
+
+    const particles = Array.from({ length: 22 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 2.2 + Math.random() * 2.5, vy: 0.34 + Math.random() * 0.45, vx: (Math.random() - 0.5) * 0.25, rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.02, phase: Math.random() * Math.PI * 2 }));
+    function drawMotifParticle(p) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = 0.55;
+      if (activeMotif === "lilac") { ctx.fillStyle = "#c4b5fd"; for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.arc(0, 3.2, 2.5, 0, Math.PI * 2); ctx.fill(); } }
+      else if (activeMotif === "flowers") { ctx.fillStyle = "#fef08a"; for (let i = 0; i < 5; i++) { ctx.rotate((Math.PI * 2) / 5); ctx.beginPath(); ctx.ellipse(0, 4.2, 2.1, 3.4, 0, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(0, 0, 2.1, 0, Math.PI * 2); ctx.fill(); }
+      else if (activeMotif === "fireflies") { ctx.fillStyle = "#a5f3fc"; ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, Math.PI * 2); ctx.fill(); }
+      else if (activeMotif === "stars") { ctx.fillStyle = "#bae6fd"; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill(); }
+      else if (activeMotif === "leaves-gold" || activeMotif === "leaves-orange") { ctx.fillStyle = activeMotif === "leaves-gold" ? "#facc15" : "#fb923c"; ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
+      else if (activeMotif === "frost") { ctx.strokeStyle = "#e9d5ff"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.moveTo(0, -4); ctx.lineTo(0, 4); ctx.stroke(); }
+      else { ctx.fillStyle = "rgba(224,242,254,0.55)"; ctx.beginPath(); ctx.arc(0, 0, p.r * 0.65, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+
+    const NY_COLORS = ["#38bdf8", "#7dd3fc", "#f8fafc", "#e11d48", "#2563eb"], rockets = [], sparks = [];
+    function spawnRocket() { if (!fireworksEnabled) return; const startX = w * (0.2 + Math.random() * 0.6), destX = w * (0.18 + Math.random() * 0.64), destY = h * (0.16 + Math.random() * 0.2), color = NY_COLORS[Math.floor(Math.random() * NY_COLORS.length)]; rockets.push({ x: startX, y: h + 10, destX, destY, vx: (destX - startX) / 92, vy: -(h - destY) / 90, color, trail: [] }); }
+    function launchSalvo(count = 2) { if (!fireworksEnabled) return; for (let i = 0; i < count; i++) setTimeout(() => spawnRocket(), i * 580); }
+    function explodeRocket(r) { const secondary = NY_COLORS[(NY_COLORS.indexOf(r.color) + 1) % NY_COLORS.length]; for (let i = 0; i < 46; i++) { const angle = (Math.PI * 2 * i) / 46 + (Math.random() - 0.5) * 0.16, speed = 1.25 + Math.random() * 3.0; sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.978, life: 1, decay: 0.0065 + Math.random() * 0.006, color: i % 4 === 0 ? "#f8fafc" : (i % 3 === 0 ? secondary : r.color) }); } }
+    function deflectIsland(p) { const ix = w * 0.5; if (p.y > 4 && p.y < 56 && Math.abs(p.x - ix) < 74) p.vx += p.x < ix ? -0.25 : 0.25; }
+
+    let salvoTimer = 0;
+    function loop() {
+      drawBackground(); ctx.clearRect(0, 0, w, h);
+      for (const p of particles) { p.phase += 0.012; p.rot += p.vrot; p.x += p.vx + Math.sin(p.phase) * 0.18; p.y += p.vy; deflectIsland(p); if (p.y > h + 14) { p.y = -14; p.x = Math.random() * w; } drawMotifParticle(p); }
+      if (fireworksEnabled) { salvoTimer++; if (salvoTimer % 160 === 0 && rockets.length < 2) spawnRocket(); }
+      for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.trail.push({ x: r.x, y: r.y }); if (r.trail.length > 7) r.trail.shift(); r.x += r.vx; r.y += r.vy; r.vy *= 0.992; ctx.beginPath(); r.trail.forEach((pt, t) => t === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)); ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2); ctx.fillStyle = "#f8fafc"; ctx.fill(); if (r.vy >= -0.75 || r.y <= r.destY) { explodeRocket(r); rockets.splice(i, 1); } }
+      ctx.lineCap = "round";
+      for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.px = p.x; p.py = p.y; p.vx *= p.drag; p.vy = p.vy * p.drag + 0.036; p.x += p.vx; p.y += p.vy; deflectIsland(p); p.life -= p.decay; if (p.life <= 0) { sparks.splice(i, 1); continue; } ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.globalAlpha = Math.max(0, p.life * 0.9); ctx.strokeStyle = p.color; ctx.lineWidth = 2.2; ctx.stroke(); }
+      ctx.globalAlpha = 1; requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
